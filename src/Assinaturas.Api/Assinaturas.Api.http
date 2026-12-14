@@ -1,0 +1,6 @@
+@Assinaturas.Api_HostAddress = http://localhost:5080
+
+GET {{Assinaturas.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

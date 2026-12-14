@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Assinaturas.Api/Assinaturas.Api.csproj" />
+    <Project Path="src/Assinaturas.Application/Assinaturas.Application.csproj" />
+    <Project Path="src/Assinaturas.Domain/Assinaturas.Domain.csproj" />
+    <Project Path="src/Assinaturas.Infrastructure/Assinaturas.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Assinaturas.IntegrationTests/Assinaturas.IntegrationTests.csproj" />
+    <Project Path="tests/Assinaturas.UnitTests/Assinaturas.UnitTests.csproj" />
+  </Folder>
+</Solution>
