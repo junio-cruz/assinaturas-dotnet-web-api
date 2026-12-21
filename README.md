@@ -66,7 +66,23 @@ curl http://localhost:8081/health
 | POST | `/cobrancas` | Gera cobrança para assinatura (`Idempotency-Key`) |
 | GET | `/cobrancas?limit=20&cursor=&status=&assinaturaId=` | Lista cobranças (paginação cursor + filtros) |
 | POST | `/webhooks/pagamentos` | Recebe webhook de pagamento (assíncrono via fila) |
-| POST | `/auth/login-code` | Solicita código de acesso passwordless (evento `auth.login_code_requested`) |
+| POST | `/auth/request-code` | Envia código de acesso passwordless por e-mail (`202`) |
+| POST | `/auth/verify-code` | Valida código e emite JWT de sessão (`200`) |
+| POST | `/auth/logout` | Revoga a sessão (requer `Authorization: Bearer`) (`204`) |
+
+> `/clientes`, `/planos`, `/assinaturas` e `/cobrancas` exigem `Authorization: Bearer <jwt>`.
+
+## Autenticação (passwordless + JWT)
+
+Fluxo em duas etapas, totalmente local:
+
+1. `POST /auth/request-code { "email" }` — valida o e-mail, persiste um `DesafioLogin` (código de 6 dígitos armazenado como **hash SHA-256**, validade de 10 min, máx. 5 tentativas) e dispara o evento `auth.login_code_requested` via outbox → `Notifications.Worker` envia o e-mail pelo Mailpit. Desafios anteriores do mesmo e-mail são revogados.
+2. `POST /auth/verify-code { "email", "codigo" }` — confere hash, expiração e tentativas; em caso de sucesso cria uma `SessaoAuth` (7 dias) e retorna um **JWT** (`sub`, `email`, `sid`, `jti`) → `200`.
+3. `POST /auth/logout` — revoga a sessão identificada pelo claim `sid` → `204`.
+
+**Validação do token:** JwtBearer (HMAC-SHA256, chave em `Jwt:Key` — valor de dev commitado, **troque em produção** via user-secrets/env). Além da assinatura/expiração, `OnTokenValidated` consulta `sessoes_auth` e rejeita sessões revogadas/expiradas — ou seja, o logout invalida o JWT na hora.
+
+**CORS:** política `painel` liberada para `http://localhost:3000`/`127.0.0.1:3000` (necessária para o painel chamar a API cross-origin com o header `Authorization`).
 
 ## Webhooks de pagamento
 
@@ -105,7 +121,7 @@ docker compose up -d        # sobe api + worker + rabbitmq + mailpit
 dotnet run --project src/Notifications.Worker
 ```
 
-> O código de login é emitido apenas no evento — não há endpoint de verificação/auth ainda. O `DELETE /cancelar` aceita `?motivo=` opcional e o acesso é considerado encerrado na data do cancelamento.
+> O e-mail de login é enviado pelo worker; a verificação do código acontece na API (`/auth/verify-code`). O `DELETE /cancelar` aceita `?motivo=` opcional e o acesso é considerado encerrado na data do cancelamento.
 
 ## Fluxo da requisição: Rota → UseCase → Repositório
 

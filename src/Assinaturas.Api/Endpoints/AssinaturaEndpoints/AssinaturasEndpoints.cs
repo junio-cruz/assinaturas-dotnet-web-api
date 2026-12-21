@@ -12,7 +12,8 @@ public static class AssinaturasEndpoints
     public static IEndpointRouteBuilder MapAssinaturasEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/assinaturas")
-            .WithTags("Assinaturas");
+            .WithTags("Assinaturas")
+            .RequireAuthorization();
 
         group.MapPost("/", async (
             [FromBody] CriarAssinaturaRequest request,

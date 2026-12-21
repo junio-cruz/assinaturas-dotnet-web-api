@@ -145,6 +145,46 @@ namespace Assinaturas.Infrastructure.Migrations
                     b.ToTable("cobrancas", (string)null);
                 });
 
+            modelBuilder.Entity("Assinaturas.Domain.Entities.DesafioLogin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CodigoHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CriadoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiraEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevogadoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("UsadoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CriadoEmUtc");
+
+                    b.HasIndex("Email", "ExpiraEmUtc");
+
+                    b.ToTable("desafios_login", (string)null);
+                });
+
             modelBuilder.Entity("Assinaturas.Domain.Entities.PagamentoEvento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -226,6 +266,35 @@ namespace Assinaturas.Infrastructure.Migrations
                             Nome = "Pro Mensal",
                             PrecoMensal = 199.90m
                         });
+                });
+
+            modelBuilder.Entity("Assinaturas.Domain.Entities.SessaoAuth", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CriadoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiraEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevogadaEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email");
+
+                    b.HasIndex("ExpiraEmUtc");
+
+                    b.ToTable("sessoes_auth", (string)null);
                 });
 
             modelBuilder.Entity("Assinaturas.Infrastructure.Persistence.OutboxMessage", b =>

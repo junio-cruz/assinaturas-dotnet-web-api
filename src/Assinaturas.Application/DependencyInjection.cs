@@ -1,14 +1,16 @@
 using Assinaturas.Application.UseCases.CancelarAssinatura;
 using Assinaturas.Application.UseCases.CriarAssinatura;
 using Assinaturas.Application.UseCases.CriarCliente;
-using Assinaturas.Application.UseCases.EmitirCodigoLogin;
 using Assinaturas.Application.UseCases.GerarCobranca;
 using Assinaturas.Application.UseCases.ListarAssinaturas;
 using Assinaturas.Application.UseCases.ListarClientes;
 using Assinaturas.Application.UseCases.ListarCobrancas;
 using Assinaturas.Application.UseCases.ListarPlanos;
+using Assinaturas.Application.UseCases.Logout;
 using Assinaturas.Application.UseCases.ProcessarEventoPagamento;
 using Assinaturas.Application.UseCases.ReceberWebhookPagamento;
+using Assinaturas.Application.UseCases.RequestLoginCode;
+using Assinaturas.Application.UseCases.VerifyLoginCode;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Assinaturas.Application;
@@ -27,7 +29,9 @@ public static class DependencyInjection
         services.AddScoped<ListarCobrancasUseCase>();
         services.AddScoped<ReceberWebhookPagamentoUseCase>();
         services.AddScoped<ProcessarEventoPagamentoUseCase>();
-        services.AddScoped<EmitirCodigoLoginUseCase>();
+        services.AddScoped<RequestLoginCodeUseCase>();
+        services.AddScoped<VerifyLoginCodeUseCase>();
+        services.AddScoped<LogoutUseCase>();
 
         return services;
     }

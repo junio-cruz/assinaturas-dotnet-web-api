@@ -11,6 +11,8 @@ public sealed class AssinaturasDbContext(DbContextOptions<AssinaturasDbContext> 
     public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<Cobranca> Cobrancas => Set<Cobranca>();
     public DbSet<PagamentoEvento> PagamentoEventos => Set<PagamentoEvento>();
+    public DbSet<DesafioLogin> DesafiosLogin => Set<DesafioLogin>();
+    public DbSet<SessaoAuth> SessoesAuth => Set<SessaoAuth>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -1,5 +1,7 @@
+using Assinaturas.Application.Common.Auth;
 using Assinaturas.Application.Common.Messaging;
 using Assinaturas.Domain.Repositories;
+using Assinaturas.Infrastructure.Auth;
 using Assinaturas.Infrastructure.Messaging;
 using Assinaturas.Infrastructure.Persistence;
 using Assinaturas.Infrastructure.Repositories;
@@ -26,6 +28,10 @@ public static class DependencyInjection
         services.AddScoped<IClienteRepository, EfClienteRepository>();
         services.AddScoped<ICobrancaRepository, EfCobrancaRepository>();
         services.AddScoped<IPagamentoEventoRepository, EfPagamentoEventoRepository>();
+        services.AddScoped<IDesafioLoginRepository, EfDesafioLoginRepository>();
+        services.AddScoped<ISessaoAuthRepository, EfSessaoAuthRepository>();
+
+        services.AddSingleton<ISessaoTokenService, JwtSessionTokenService>();
 
         services.AddSingleton<RabbitMqConnectionFactory>();
         services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();

@@ -11,7 +11,8 @@ public static class ClientesEndpoints
     public static IEndpointRouteBuilder MapClientesEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/clientes")
-            .WithTags("Clientes");
+            .WithTags("Clientes")
+            .RequireAuthorization();
 
         group.MapPost("/", async (
             [FromBody] CriarClienteRequest request,

@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Assinaturas.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -37,6 +38,12 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<AssinaturasDbContext>(options =>
                 options.UseSqlite($"Data Source={_dbPath}"));
+
+            // Substitui o JWT bearer por um esquema de teste que sempre autentica,
+            // já que os endpoints de negócio exigem RequireAuthorization.
+            services.AddAuthentication(TestAuthHandler.SchemeName)
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(
+                    TestAuthHandler.SchemeName, _ => { });
 
             using var scope = services.BuildServiceProvider().CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AssinaturasDbContext>();

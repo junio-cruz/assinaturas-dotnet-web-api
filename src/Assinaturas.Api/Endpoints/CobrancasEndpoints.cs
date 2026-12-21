@@ -11,7 +11,8 @@ public static class CobrancasEndpoints
     public static IEndpointRouteBuilder MapCobrancasEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/cobrancas")
-            .WithTags("Cobranças");
+            .WithTags("Cobranças")
+            .RequireAuthorization();
 
         group.MapPost("/", async (
             [FromBody] GerarCobrancaRequest request,

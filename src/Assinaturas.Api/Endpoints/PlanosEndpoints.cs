@@ -8,7 +8,8 @@ public static class PlanosEndpoints
     public static IEndpointRouteBuilder MapPlanosEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/planos")
-            .WithTags("Planos");
+            .WithTags("Planos")
+            .RequireAuthorization();
 
         group.MapGet("/", async (
             int? limit,
