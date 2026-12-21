@@ -21,6 +21,14 @@ internal sealed class EfClienteRepository(AssinaturasDbContext dbContext) : ICli
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
     }
 
+    public async Task<Cliente?> ObterPorEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var emailNormalizado = email.Trim().ToLowerInvariant();
+        return await dbContext.Clientes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Email == emailNormalizado, cancellationToken);
+    }
+
     public async Task<(IReadOnlyList<Cliente> Items, string? NextCursor)> ListarPaginadoAsync(
         int pageSize,
         string? cursor = null,

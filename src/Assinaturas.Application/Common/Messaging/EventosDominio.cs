@@ -6,4 +6,5 @@ public static class EventosDominio
     public const string SubscriptionCreated = "subscription.created";
     public const string SubscriptionCanceled = "subscription.canceled";
     public const string PaymentSucceeded = "payment.succeeded";
+    public const string PaymentRefunded = "payment.refunded";
 }

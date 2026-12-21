@@ -1,4 +1,5 @@
 using Assinaturas.Api.Contracts;
+using Assinaturas.Application.UseCases.EstornarCobranca;
 using Assinaturas.Application.UseCases.GerarCobranca;
 using Assinaturas.Application.UseCases.ListarCobrancas;
 using Assinaturas.Domain.Entities;
@@ -46,6 +47,20 @@ public static class CobrancasEndpoints
 
             var resultado = await useCase.ExecutarAsync(query, cancellationToken);
             return Results.Ok(resultado);
+        });
+
+        group.MapPost("/{id:guid}/estornar", async (
+            Guid id,
+            [FromQuery] string? motivo,
+            [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+            [FromServices] EstornarCobrancaUseCase useCase,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await useCase.ExecutarAsync(
+                new EstornarCobrancaCommand(id, motivo),
+                cancellationToken);
+
+            return Results.Ok(result);
         });
 
         return app;

@@ -73,6 +73,7 @@ var app = builder.Build();
 await app.Services.ApplyMigrationsAsync();
 
 app.UseExceptionHandler();
+app.UseMiddleware<TraceContextMiddleware>();
 app.UseCors("painel");
 app.UseAuthentication();
 app.UseAuthorization();

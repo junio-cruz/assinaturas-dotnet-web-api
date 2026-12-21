@@ -29,6 +29,9 @@ public class CriarAssinaturaUseCaseTests
         public Task<Cliente?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken = default)
             => Task.FromResult(cliente?.Id == id ? cliente : null);
 
+        public Task<Cliente?> ObterPorEmailAsync(string email, CancellationToken cancellationToken = default)
+            => Task.FromResult<Cliente?>(null);
+
         public Task<(IReadOnlyList<Cliente> Items, string? NextCursor)> ListarPaginadoAsync(
             int pageSize,
             string? cursor = null,

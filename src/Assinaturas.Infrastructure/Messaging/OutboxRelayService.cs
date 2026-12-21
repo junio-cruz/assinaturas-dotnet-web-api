@@ -88,6 +88,7 @@ public sealed class OutboxRelayService : BackgroundService
                     await publisher.PublicarNaDlqAsync(
                         mensagem.TipoEvento,
                         mensagem.ConteudoJson,
+                        mensagem.TraceId,
                         cancellationToken);
                     _logger.LogWarning(
                         "Mensagem de outbox {Id} excedeu {Max} tentativas e foi enviada à DLQ.",
@@ -98,6 +99,7 @@ public sealed class OutboxRelayService : BackgroundService
                     await publisher.PublicarAsync(
                         mensagem.TipoEvento,
                         mensagem.ConteudoJson,
+                        mensagem.TraceId,
                         cancellationToken);
                 }
 

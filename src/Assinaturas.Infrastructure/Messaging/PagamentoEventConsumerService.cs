@@ -117,6 +117,7 @@ public sealed class PagamentoEventConsumerService : BackgroundService
             ReadOnlyMemory<byte> body)
         {
             var model = Model;
+            var traceId = ExtrairTraceId(properties);
             Guid eventoId;
 
             try
@@ -126,12 +127,12 @@ public sealed class PagamentoEventConsumerService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Mensagem inválida recebida; descartando (deliveryTag {DeliveryTag}).", deliveryTag);
+                _logger.LogError(ex, "Mensagem inválida recebida; descartando (deliveryTag {DeliveryTag}, trace_id {TraceId}).", deliveryTag, traceId);
                 model.BasicNack(deliveryTag, multiple: false, requeue: false);
                 return;
             }
 
-            var processado = await TentarProcessarAsync(eventoId, CancellationToken.None);
+            var processado = await TentarProcessarAsync(eventoId, traceId, CancellationToken.None);
 
             if (processado)
             {
@@ -139,12 +140,12 @@ public sealed class PagamentoEventConsumerService : BackgroundService
                 return;
             }
 
-            _logger.LogError("Evento {EventoId} falhou após retries; enviando para DLQ (deliveryTag {DeliveryTag}).", eventoId, deliveryTag);
+            _logger.LogError("Evento {EventoId} falhou após retries; enviando para DLQ (deliveryTag {DeliveryTag}, trace_id {TraceId}).", eventoId, deliveryTag, traceId);
             await MarcarEventoComoFalhoAsync(eventoId, CancellationToken.None);
             model.BasicNack(deliveryTag, multiple: false, requeue: false);
         }
 
-        private async Task<bool> TentarProcessarAsync(Guid eventoId, CancellationToken cancellationToken)
+        private async Task<bool> TentarProcessarAsync(Guid eventoId, string? traceId, CancellationToken cancellationToken)
         {
             for (var tentativa = 1; tentativa <= _maxRetries; tentativa++)
             {
@@ -165,8 +166,8 @@ public sealed class PagamentoEventConsumerService : BackgroundService
                 {
                     _logger.LogWarning(
                         ex,
-                        "Falha ao processar evento {EventoId} (tentativa {Tentativa}/{Max}).",
-                        eventoId, tentativa, _maxRetries);
+                        "Falha ao processar evento {EventoId} (tentativa {Tentativa}/{Max}, trace_id {TraceId}).",
+                        eventoId, tentativa, _maxRetries, traceId);
 
                     if (tentativa < _maxRetries)
                     {
@@ -177,6 +178,21 @@ public sealed class PagamentoEventConsumerService : BackgroundService
             }
 
             return false;
+        }
+
+        private static string? ExtrairTraceId(IBasicProperties properties)
+        {
+            if (properties.Headers is null)
+                return null;
+
+            foreach (var (key, value) in properties.Headers)
+            {
+                if (key.Equals("trace_id", StringComparison.OrdinalIgnoreCase) &&
+                    value is string s && !string.IsNullOrWhiteSpace(s))
+                    return s;
+            }
+
+            return null;
         }
 
         private async Task MarcarEventoComoFalhoAsync(Guid eventoId, CancellationToken cancellationToken)

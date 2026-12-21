@@ -18,6 +18,9 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.Property(m => m.ConteudoJson)
             .IsRequired();
 
+        builder.Property(m => m.TraceId)
+            .HasMaxLength(64);
+
         builder.Property(m => m.CriadoEmUtc)
             .IsRequired();
 

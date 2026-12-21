@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Assinaturas.Application.Common;
 using Assinaturas.Application.Common.Messaging;
+using Assinaturas.Application.Common.Telemetry;
 using Assinaturas.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ public sealed class EfOutboxStore(AssinaturasDbContext dbContext) : IOutboxStore
             Id = Guid.NewGuid(),
             TipoEvento = tipoEvento,
             ConteudoJson = conteudoJson,
+            TraceId = TraceContext.Current,
             CriadoEmUtc = DateTime.UtcNow,
             Tentativas = 0
         });

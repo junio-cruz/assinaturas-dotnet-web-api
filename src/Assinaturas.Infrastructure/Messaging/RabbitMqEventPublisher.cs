@@ -23,22 +23,24 @@ public sealed class RabbitMqEventPublisher : IEventPublisher, IDisposable
     public async Task PublicarAsync(
         string tipoEvento,
         string conteudoJson,
+        string? traceId = null,
         CancellationToken cancellationToken = default)
     {
         var channel = await GetChannelAsync(cancellationToken);
-        Publish(channel, _connectionFactory.Options.ExchangeName, tipoEvento, conteudoJson);
+        Publish(channel, _connectionFactory.Options.ExchangeName, tipoEvento, conteudoJson, traceId);
     }
 
     public async Task PublicarNaDlqAsync(
         string tipoEvento,
         string conteudoJson,
+        string? traceId = null,
         CancellationToken cancellationToken = default)
     {
         var channel = await GetChannelAsync(cancellationToken);
-        Publish(channel, _connectionFactory.Options.DeadLetterExchange, tipoEvento, conteudoJson);
+        Publish(channel, _connectionFactory.Options.DeadLetterExchange, tipoEvento, conteudoJson, traceId);
     }
 
-    private void Publish(IModel channel, string exchange, string tipoEvento, string conteudoJson)
+    private void Publish(IModel channel, string exchange, string tipoEvento, string conteudoJson, string? traceId)
     {
         var body = Encoding.UTF8.GetBytes(conteudoJson);
         var properties = channel.CreateBasicProperties();
@@ -46,6 +48,16 @@ public sealed class RabbitMqEventPublisher : IEventPublisher, IDisposable
         properties.ContentType = "application/json";
         properties.MessageId = Guid.NewGuid().ToString();
         properties.Timestamp = new AmqpTimestamp(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+        if (!string.IsNullOrWhiteSpace(traceId))
+        {
+            var traceIdSemTracos = traceId.Replace("-", "");
+            properties.Headers = new Dictionary<string, object>
+            {
+                ["trace_id"] = traceId,
+                ["traceparent"] = $"00-{traceIdSemTracos.PadRight(32, '0')[..32]}-0000000000000001-01"
+            };
+        }
 
         channel.BasicPublish(
             exchange: exchange,

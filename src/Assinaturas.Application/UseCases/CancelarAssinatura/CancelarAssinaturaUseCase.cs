@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Assinaturas.Application.Common.Messaging;
+using Assinaturas.Domain.Entities;
 using Assinaturas.Domain.Repositories;
 
 namespace Assinaturas.Application.UseCases.CancelarAssinatura;
@@ -33,6 +34,10 @@ public sealed class CancelarAssinaturaUseCase
     {
         var assinatura = await _assinaturaRepository.ObterPorIdAsync(command.AssinaturaId, cancellationToken)
             ?? throw new KeyNotFoundException($"Assinatura '{command.AssinaturaId}' não encontrada.");
+
+        // Idempotente: assinatura já cancelada retorna sem erro e sem novo evento.
+        if (assinatura.Status == StatusAssinatura.Cancelada)
+            return;
 
         var canceladoEmUtc = DateTime.UtcNow;
         assinatura.Cancelar(canceladoEmUtc);

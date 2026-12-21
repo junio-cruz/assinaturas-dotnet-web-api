@@ -18,6 +18,7 @@ public sealed class RabbitMqOptions
         "auth.login_code_requested",
         "subscription.created",
         "subscription.canceled",
-        "payment.succeeded"
+        "payment.succeeded",
+        "payment.refunded"
     ];
 }

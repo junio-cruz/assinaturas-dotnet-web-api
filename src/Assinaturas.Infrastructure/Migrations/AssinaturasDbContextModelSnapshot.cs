@@ -324,6 +324,10 @@ namespace Assinaturas.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("TraceId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PublicadoEmUtc", "ProximaTentativaEmUtc", "CriadoEmUtc");

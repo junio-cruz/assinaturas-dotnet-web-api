@@ -123,15 +123,16 @@ public sealed class NotificationConsumerService : BackgroundService
             ReadOnlyMemory<byte> body)
         {
             var model = Model;
+            var traceId = ExtrairTraceId(properties);
 
             NotificacaoRecebida? notificacao;
             try
             {
-                notificacao = NotificacaoRecebida.Parse(body, routingKey);
+                notificacao = NotificacaoRecebida.Parse(body, routingKey, traceId);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Mensagem de notificação inválida; enviando para DLQ (deliveryTag {DeliveryTag}).", deliveryTag);
+                _logger.LogError(ex, "Mensagem de notificação inválida; enviando para DLQ (deliveryTag {DeliveryTag}, trace_id {TraceId}).", deliveryTag, traceId);
                 model.BasicNack(deliveryTag, multiple: false, requeue: false);
                 return;
             }
@@ -145,8 +146,8 @@ public sealed class NotificationConsumerService : BackgroundService
             }
 
             _logger.LogError(
-                "Notificação {EventoId} ({TipoEvento}) falhou após {Max} tentativas; enviando para DLQ.",
-                notificacao.EventoId, notificacao.TipoEvento, _maxRetries);
+                "Notificação {EventoId} ({TipoEvento}) falhou após {Max} tentativas; enviando para DLQ (trace_id {TraceId}).",
+                notificacao.EventoId, notificacao.TipoEvento, _maxRetries, notificacao.TraceId);
             model.BasicNack(deliveryTag, multiple: false, requeue: false);
         }
 
@@ -175,8 +176,8 @@ public sealed class NotificationConsumerService : BackgroundService
 
                     await MarcarComoProcessadaAsync(scope, notificacao, cancellationToken);
                     _logger.LogInformation(
-                        "Notificação {EventoId} ({TipoEvento}) enviada para {Destinatario}.",
-                        notificacao.EventoId, notificacao.TipoEvento, email.Para);
+                        "Notificação {EventoId} ({TipoEvento}) enviada para {Destinatario} (trace_id {TraceId}).",
+                        notificacao.EventoId, notificacao.TipoEvento, email.Para, notificacao.TraceId);
                     return true;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -187,8 +188,8 @@ public sealed class NotificationConsumerService : BackgroundService
                 {
                     _logger.LogWarning(
                         ex,
-                        "Falha ao processar notificação {EventoId} (tentativa {Tentativa}/{Max}).",
-                        notificacao.EventoId, tentativa, _maxRetries);
+                        "Falha ao processar notificação {EventoId} (tentativa {Tentativa}/{Max}, trace_id {TraceId}).",
+                        notificacao.EventoId, tentativa, _maxRetries, notificacao.TraceId);
 
                     if (tentativa < _maxRetries)
                     {
@@ -235,9 +236,9 @@ public sealed class NotificationConsumerService : BackgroundService
         }
     }
 
-    private sealed record NotificacaoRecebida(Guid EventoId, string TipoEvento, JsonElement Payload)
+    private sealed record NotificacaoRecebida(Guid EventoId, string TipoEvento, JsonElement Payload, string? TraceId)
     {
-        public static NotificacaoRecebida Parse(ReadOnlyMemory<byte> body, string routingKey)
+        public static NotificacaoRecebida Parse(ReadOnlyMemory<byte> body, string routingKey, string? traceId = null)
         {
             using var documento = JsonDocument.Parse(Encoding.UTF8.GetString(body.Span));
             var root = documento.RootElement.Clone();
@@ -251,7 +252,22 @@ public sealed class NotificationConsumerService : BackgroundService
                 ? tel.GetString()!
                 : routingKey;
 
-            return new NotificacaoRecebida(eventoId, tipoEvento, root);
+            return new NotificacaoRecebida(eventoId, tipoEvento, root, traceId);
         }
+    }
+
+    private static string? ExtrairTraceId(IBasicProperties properties)
+    {
+        if (properties.Headers is null)
+            return null;
+
+        foreach (var (key, value) in properties.Headers)
+        {
+            if (key.Equals("trace_id", StringComparison.OrdinalIgnoreCase) &&
+                value is string s && !string.IsNullOrWhiteSpace(s))
+                return s;
+        }
+
+        return null;
     }
 }
