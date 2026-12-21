@@ -14,8 +14,10 @@ public class Assinatura
     public StatusAssinatura Status { get; private set; }
     public DateTime DataInicioUtc { get; private set; }
     public DateTime? DataCancelamentoUtc { get; private set; }
+    public string? IdempotencyKey { get; private set; }
+    public int Versao { get; private set; }
 
-    public Assinatura(Guid id, Guid clienteId, Guid planoId, DateTime dataInicioUtc)
+    public Assinatura(Guid id, Guid clienteId, Guid planoId, DateTime dataInicioUtc, string? idempotencyKey = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("O ID da assinatura não pode ser vazio.", nameof(id));
@@ -31,6 +33,8 @@ public class Assinatura
         PlanoId = planoId;
         Status = StatusAssinatura.Ativa;
         DataInicioUtc = dataInicioUtc;
+        IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
+        Versao = 1;
     }
 
     public void Cancelar(DateTime dataCancelamentoUtc)
@@ -40,6 +44,7 @@ public class Assinatura
 
         Status = StatusAssinatura.Cancelada;
         DataCancelamentoUtc = dataCancelamentoUtc;
+        Versao++;
     }
 
     public void TrocarPlano(Guid novoPlanoId)
@@ -51,5 +56,6 @@ public class Assinatura
             throw new ArgumentException("O novo ID do plano não pode ser vazio.", nameof(novoPlanoId));
 
         PlanoId = novoPlanoId;
+        Versao++;
     }
 }

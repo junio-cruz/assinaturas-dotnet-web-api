@@ -24,6 +24,10 @@ app.MapGet("/health", () => Results.Ok(new
 }));
 
 app.MapAssinaturasEndpoints();
+app.MapClientesEndpoints();
+app.MapPlanosEndpoints();
+app.MapCobrancasEndpoints();
+app.MapWebhooksEndpoints();
 
 app.Run();
 

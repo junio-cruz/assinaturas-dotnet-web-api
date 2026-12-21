@@ -56,9 +56,26 @@ curl http://localhost:8081/health
 | Método | Rota | Descrição |
 |--------|------|-----------|
 | GET | `/health` | Health check |
-| POST | `/assinaturas` | Cria uma assinatura |
-| GET | `/assinaturas?page=1&pageSize=10&clienteId={guid}` | Lista assinaturas paginadas (filtro opcional por cliente) |
+| POST | `/clientes` | Cria um cliente |
+| GET | `/clientes?limit=20&cursor=` | Lista clientes (paginação cursor) |
+| GET | `/planos?limit=20&cursor=&nome=&ativo=` | Lista planos (somente leitura, filtros) |
+| POST | `/assinaturas` | Cria uma assinatura (`Idempotency-Key` opcional) |
+| GET | `/assinaturas?limit=20&cursor=&clienteId=` | Lista assinaturas (paginação cursor) |
 | DELETE | `/assinaturas/{id}/cancelar` | Cancela uma assinatura |
+| POST | `/cobrancas` | Gera cobrança para assinatura (`Idempotency-Key`) |
+| GET | `/cobrancas?limit=20&cursor=&status=&assinaturaId=` | Lista cobranças (paginação cursor + filtros) |
+| POST | `/webhooks/pagamentos` | Recebe webhook de pagamento (assíncrono via fila) |
+
+## Webhooks de pagamento
+
+`POST /webhooks/pagamentos` recebe `{ idempotencyKey, tipoEvento, cobrancaId, payload }` onde `tipoEvento` é `Aprovado`, `Recusado` ou `Estornado`. O evento é persistido e enfileirado via **Transactional Outbox** → RabbitMQ → worker que atualiza a cobrança. Duplicados retornam `200 { status: "duplicado" }`.
+
+## Mensageria (Fase 2)
+
+- **RabbitMQ** via `docker-compose` (`rabbitmq:3-management`, fila `pagamentos.eventos`, DLQ `pagamentos.eventos.dlq`)
+- **Outbox**: `outbox_messages` gravada na mesma transação do evento; `OutboxRelayService` publica com retry/backoff
+- **Worker**: `PagamentoEventConsumerService` consome, processa com retry (3x backoff) e envia falhas permanentes à DLQ
+- `Messaging:Enabled=false` desativa relay/consumer (usado nos testes)
 
 ## Fluxo da requisição: Rota → UseCase → Repositório
 

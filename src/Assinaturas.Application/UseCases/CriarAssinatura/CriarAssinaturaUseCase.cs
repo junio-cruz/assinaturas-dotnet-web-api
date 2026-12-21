@@ -20,6 +20,23 @@ public sealed class CriarAssinaturaUseCase
         CriarAssinaturaCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
+        {
+            var existente = await _assinaturaRepository.ObterPorIdempotencyKeyAsync(
+                command.IdempotencyKey,
+                cancellationToken);
+
+            if (existente is not null)
+            {
+                return new CriarAssinaturaResult(
+                    existente.Id,
+                    existente.ClienteId,
+                    existente.PlanoId,
+                    existente.Status,
+                    existente.DataInicioUtc);
+            }
+        }
+
         var plano = await _planoRepository.ObterPorIdAsync(command.PlanoId, cancellationToken)
             ?? throw new KeyNotFoundException("Plano não encontrado.");
 
@@ -30,7 +47,8 @@ public sealed class CriarAssinaturaUseCase
             Guid.NewGuid(),
             command.ClienteId,
             plano.Id,
-            DateTime.UtcNow);
+            DateTime.UtcNow,
+            command.IdempotencyKey);
 
         await _assinaturaRepository.AdicionarAsync(assinatura, cancellationToken);
 

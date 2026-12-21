@@ -32,6 +32,10 @@ namespace Assinaturas.Infrastructure.Migrations
                     b.Property<DateTime>("DataInicioUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("PlanoId")
                         .HasColumnType("TEXT");
 
@@ -40,13 +44,156 @@ namespace Assinaturas.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ClienteId");
 
+                    b.HasIndex("DataInicioUtc");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
                     b.HasIndex("PlanoId");
 
                     b.ToTable("assinaturas", (string)null);
+                });
+
+            modelBuilder.Entity("Assinaturas.Domain.Entities.Cliente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DataCadastroUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Documento")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DataCadastroUtc");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("clientes", (string)null);
+                });
+
+            modelBuilder.Entity("Assinaturas.Domain.Entities.Cobranca", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AssinaturaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PagoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("VencimentoUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssinaturaId");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("VencimentoUtc");
+
+                    b.HasIndex("Status", "VencimentoUtc");
+
+                    b.ToTable("cobrancas", (string)null);
+                });
+
+            modelBuilder.Entity("Assinaturas.Domain.Entities.PagamentoEvento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CobrancaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ProcessadoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecebidoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StatusProcessamento")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TipoEvento")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CobrancaId");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("RecebidoEmUtc");
+
+                    b.HasIndex("StatusProcessamento");
+
+                    b.ToTable("pagamento_eventos", (string)null);
                 });
 
             modelBuilder.Entity("Assinaturas.Domain.Entities.Plano", b =>
@@ -81,11 +228,63 @@ namespace Assinaturas.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Assinaturas.Infrastructure.Persistence.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ConteudoJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CriadoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ProximaTentativaEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PublicadoEmUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TipoEvento")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PublicadoEmUtc", "ProximaTentativaEmUtc", "CriadoEmUtc");
+
+                    b.ToTable("outbox_messages", (string)null);
+                });
+
             modelBuilder.Entity("Assinaturas.Domain.Entities.Assinatura", b =>
                 {
                     b.HasOne("Assinaturas.Domain.Entities.Plano", null)
                         .WithMany()
                         .HasForeignKey("PlanoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Assinaturas.Domain.Entities.Cobranca", b =>
+                {
+                    b.HasOne("Assinaturas.Domain.Entities.Assinatura", null)
+                        .WithMany()
+                        .HasForeignKey("AssinaturaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Assinaturas.Domain.Entities.PagamentoEvento", b =>
+                {
+                    b.HasOne("Assinaturas.Domain.Entities.Cobranca", null)
+                        .WithMany()
+                        .HasForeignKey("CobrancaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -28,11 +28,23 @@ internal sealed class AssinaturaConfiguration : IEntityTypeConfiguration<Assinat
 
         builder.Property(a => a.DataCancelamentoUtc);
 
+        builder.Property(a => a.IdempotencyKey)
+            .HasMaxLength(128);
+
+        builder.Property(a => a.Versao)
+            .IsConcurrencyToken();
+
         builder.HasOne<Plano>()
             .WithMany()
             .HasForeignKey(a => a.PlanoId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(a => a.ClienteId);
+
+        builder.HasIndex(a => a.DataInicioUtc);
+
+        builder.HasIndex(a => a.IdempotencyKey)
+            .IsUnique()
+            .HasFilter("\"IdempotencyKey\" IS NOT NULL");
     }
 }

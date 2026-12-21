@@ -4,8 +4,8 @@ using Assinaturas.Domain.Repositories;
 namespace Assinaturas.Application.UseCases.ListarAssinaturas;
 
 public sealed record ListarAssinaturasQuery(
-    int Page = 1,
-    int PageSize = 10,
+    int PageSize = 20,
+    string? Cursor = null,
     Guid? ClienteId = null);
 
 public sealed record AssinaturaResumoDto(
@@ -24,16 +24,13 @@ public sealed class ListarAssinaturasUseCase
         _assinaturaRepository = assinaturaRepository;
     }
 
-    public async Task<PaginatedResult<AssinaturaResumoDto>> ExecutarAsync(
+    public async Task<CursorPaginatedResult<AssinaturaResumoDto>> ExecutarAsync(
         ListarAssinaturasQuery query,
         CancellationToken cancellationToken = default)
     {
-        var page = query.Page < 1 ? 1 : query.Page;
-        var pageSize = query.PageSize is < 1 or > 100 ? 10 : query.PageSize;
-
-        var (items, totalCount) = await _assinaturaRepository.ListarPaginadoAsync(
-            page,
-            pageSize,
+        var (items, nextCursor) = await _assinaturaRepository.ListarPaginadoAsync(
+            query.PageSize,
+            query.Cursor,
             query.ClienteId,
             cancellationToken);
 
@@ -46,10 +43,6 @@ public sealed class ListarAssinaturasUseCase
                 a.DataInicioUtc))
             .ToList();
 
-        return new PaginatedResult<AssinaturaResumoDto>(
-            Items: dtos,
-            Page: page,
-            PageSize: pageSize,
-            TotalCount: totalCount);
+        return new CursorPaginatedResult<AssinaturaResumoDto>(dtos, nextCursor);
     }
 }

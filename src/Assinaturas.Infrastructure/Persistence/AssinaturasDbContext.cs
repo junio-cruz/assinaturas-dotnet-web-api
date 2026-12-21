@@ -8,6 +8,10 @@ public sealed class AssinaturasDbContext(DbContextOptions<AssinaturasDbContext> 
 {
     public DbSet<Plano> Planos => Set<Plano>();
     public DbSet<Assinatura> Assinaturas => Set<Assinatura>();
+    public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<Cobranca> Cobrancas => Set<Cobranca>();
+    public DbSet<PagamentoEvento> PagamentoEventos => Set<PagamentoEvento>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

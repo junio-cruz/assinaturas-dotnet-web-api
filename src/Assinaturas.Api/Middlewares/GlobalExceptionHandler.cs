@@ -1,3 +1,4 @@
+using Assinaturas.Application.Common;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace Assinaturas.Api.Middlewares;
@@ -14,6 +15,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             KeyNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
             ArgumentException => (StatusCodes.Status400BadRequest, exception.Message),
             InvalidOperationException => (StatusCodes.Status400BadRequest, exception.Message),
+            IdempotencyConflictException => (StatusCodes.Status409Conflict, exception.Message),
             _ => (StatusCodes.Status500InternalServerError, "Erro interno inesperado.")
         };
 

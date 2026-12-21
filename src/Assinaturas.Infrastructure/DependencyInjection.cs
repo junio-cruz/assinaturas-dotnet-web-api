@@ -1,4 +1,6 @@
+using Assinaturas.Application.Common.Messaging;
 using Assinaturas.Domain.Repositories;
+using Assinaturas.Infrastructure.Messaging;
 using Assinaturas.Infrastructure.Persistence;
 using Assinaturas.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +23,24 @@ public static class DependencyInjection
 
         services.AddScoped<IPlanoRepository, EfPlanoRepository>();
         services.AddScoped<IAssinaturaRepository, EfAssinaturaRepository>();
+        services.AddScoped<IClienteRepository, EfClienteRepository>();
+        services.AddScoped<ICobrancaRepository, EfCobrancaRepository>();
+        services.AddScoped<IPagamentoEventoRepository, EfPagamentoEventoRepository>();
+
+        services.AddSingleton<RabbitMqConnectionFactory>();
+        services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();
+        services.AddScoped<IOutboxStore, EfOutboxStore>();
+
+        var messagingEnabled = !string.Equals(
+            configuration["Messaging:Enabled"],
+            "false",
+            StringComparison.OrdinalIgnoreCase);
+
+        if (messagingEnabled)
+        {
+            services.AddHostedService<OutboxRelayService>();
+            services.AddHostedService<PagamentoEventConsumerService>();
+        }
 
         return services;
     }

@@ -10,6 +10,14 @@ public class CriarAssinaturaUseCaseTests
     {
         public Task<Plano?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken = default)
             => Task.FromResult(plano);
+
+        public Task<(IReadOnlyList<Plano> Items, string? NextCursor)> ListarPaginadoAsync(
+            int pageSize,
+            string? cursor = null,
+            string? nome = null,
+            bool? ativo = null,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<(IReadOnlyList<Plano>, string?)>(([], null));
     }
 
     private sealed class FakeAssinaturaRepository : IAssinaturaRepository
@@ -33,13 +41,18 @@ public class CriarAssinaturaUseCaseTests
             return Task.FromResult<Assinatura?>(null);
         }
 
-        public Task<(IReadOnlyList<Assinatura> Items, int TotalCount)> ListarPaginadoAsync(
-            int page,
+        public Task<Assinatura?> ObterPorIdempotencyKeyAsync(string idempotencyKey, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<Assinatura?>(null);
+        }
+
+        public Task<(IReadOnlyList<Assinatura> Items, string? NextCursor)> ListarPaginadoAsync(
             int pageSize,
+            string? cursor = null,
             Guid? clienteId = null,
             CancellationToken cancellationToken = default)
         {
-            return Task.FromResult<(IReadOnlyList<Assinatura>, int)>((Salvas, Salvas.Count));
+            return Task.FromResult<(IReadOnlyList<Assinatura>, string?)>((Salvas, null));
         }
     }
 

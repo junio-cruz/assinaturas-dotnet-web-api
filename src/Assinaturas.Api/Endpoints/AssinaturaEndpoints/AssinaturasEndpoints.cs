@@ -16,10 +16,11 @@ public static class AssinaturasEndpoints
 
         group.MapPost("/", async (
             [FromBody] CriarAssinaturaRequest request,
+            [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
             [FromServices] CriarAssinaturaUseCase useCase,
             CancellationToken cancellationToken) =>
         {
-            var command = new CriarAssinaturaCommand(request.ClienteId, request.PlanoId);
+            var command = new CriarAssinaturaCommand(request.ClienteId, request.PlanoId, idempotencyKey);
             var result = await useCase.ExecutarAsync(command, cancellationToken);
 
             return Results.Created($"/assinaturas/{result.AssinaturaId}", result);
@@ -38,15 +39,15 @@ public static class AssinaturasEndpoints
             });
 
         group.MapGet("/", async (
-            int? page,
-            int? pageSize,
+            int? limit,
+            string? cursor,
             Guid? clienteId,
             [FromServices] ListarAssinaturasUseCase useCase,
             CancellationToken cancellationToken) =>
             {
                 var query = new ListarAssinaturasQuery(
-                    Page: page ?? 1,
-                    PageSize: pageSize ?? 10,
+                    PageSize: limit ?? 20,
+                    Cursor: cursor,
                     ClienteId: clienteId);
 
                 var resultado = await useCase.ExecutarAsync(query, cancellationToken);

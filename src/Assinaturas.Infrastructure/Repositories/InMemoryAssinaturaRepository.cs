@@ -1,3 +1,4 @@
+using Assinaturas.Domain.Common;
 using Assinaturas.Domain.Entities;
 using Assinaturas.Domain.Repositories;
 
@@ -18,6 +19,12 @@ public sealed class InMemoryAssinaturaRepository : IAssinaturaRepository
         return Task.FromResult<Assinatura?>(Assinaturas.FirstOrDefault(a => a.Id == id));
     }
 
+    public Task<Assinatura?> ObterPorIdempotencyKeyAsync(string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<Assinatura?>(
+            Assinaturas.FirstOrDefault(a => a.IdempotencyKey == idempotencyKey));
+    }
+
     public Task AtualizarAsync(Assinatura assinatura, CancellationToken cancellationToken = default)
     {
         var index = Assinaturas.FindIndex(a => a.Id == assinatura.Id);
@@ -28,26 +35,53 @@ public sealed class InMemoryAssinaturaRepository : IAssinaturaRepository
         return Task.CompletedTask;
     }
 
-    public Task<(IReadOnlyList<Assinatura> Items, int TotalCount)> ListarPaginadoAsync(
-        int page,
+    public Task<(IReadOnlyList<Assinatura> Items, string? NextCursor)> ListarPaginadoAsync(
         int pageSize,
+        string? cursor = null,
         Guid? clienteId = null,
         CancellationToken cancellationToken = default)
     {
-        var query = Assinaturas.AsQueryable();
-        
-        if (clienteId.HasValue)
+        pageSize = CursorPagination.ClampPageSize(pageSize);
+
+        string? cursorKey = null;
+        var cursorId = Guid.Empty;
+
+        if (CursorCodec.TryDecode(cursor, out var key, out var id) &&
+            long.TryParse(key, out var ticks) &&
+            ticks > 0)
         {
-            query = query.Where(a => a.ClienteId == clienteId.Value);
+            cursorKey = key;
+            cursorId = id;
         }
 
-        var totalCount = query.Count();
-        var items = query
+        var query = Assinaturas.AsEnumerable();
+
+        if (clienteId.HasValue)
+            query = query.Where(a => a.ClienteId == clienteId.Value);
+
+        var cursorDate = cursorKey is not null
+            ? new DateTime(long.Parse(cursorKey), DateTimeKind.Utc)
+            : (DateTime?)null;
+
+        if (cursorDate.HasValue)
+            query = query.Where(a => a.DataInicioUtc >= cursorDate.Value);
+
+        var tieCount = cursorDate.HasValue
+            ? query.Count(a => a.DataInicioUtc == cursorDate.Value)
+            : 0;
+
+        var rows = query
             .OrderBy(a => a.DataInicioUtc)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .ThenBy(a => a.Id)
+            .Take(pageSize + tieCount + 1)
             .ToList();
 
-        return Task.FromResult<(IReadOnlyList<Assinatura> Items, int TotalCount)>((items, totalCount));
+        return Task.FromResult(CursorPagination.Apply(
+            rows,
+            pageSize,
+            a => a.DataInicioUtc.Ticks.ToString(),
+            a => a.Id,
+            cursorKey,
+            cursorId));
     }
 }

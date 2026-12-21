@@ -1,3 +1,4 @@
+using Assinaturas.Domain.Common;
 using Assinaturas.Domain.Entities;
 using Assinaturas.Domain.Repositories;
 using Assinaturas.Infrastructure.Persistence;
@@ -18,34 +19,66 @@ internal sealed class EfAssinaturaRepository(AssinaturasDbContext dbContext) : I
         return await dbContext.Assinaturas.FindAsync(id, cancellationToken);
     }
 
+    public async Task<Assinatura?> ObterPorIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Assinaturas
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.IdempotencyKey == idempotencyKey, cancellationToken);
+    }
+
     public async Task AtualizarAsync(Assinatura assinatura, CancellationToken cancellationToken = default)
     {
         dbContext.Assinaturas.Update(assinatura);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<(IReadOnlyList<Assinatura> Items, int TotalCount)> ListarPaginadoAsync(
-    int page,
-    int pageSize,
-    Guid? clienteId = null,
-    CancellationToken cancellationToken = default)
+    public async Task<(IReadOnlyList<Assinatura> Items, string? NextCursor)> ListarPaginadoAsync(
+        int pageSize,
+        string? cursor = null,
+        Guid? clienteId = null,
+        CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Assinaturas
-            .AsNoTracking()
-            .AsQueryable();
+        pageSize = CursorPagination.ClampPageSize(pageSize);
 
-        if (clienteId.HasValue && clienteId.Value != Guid.Empty)
+        string? cursorKey = null;
+        var cursorId = Guid.Empty;
+        DateTime? cursorInicio = null;
+
+        if (CursorCodec.TryDecode(cursor, out var key, out var id) &&
+            long.TryParse(key, out var ticks) &&
+            ticks > 0)
+        {
+            cursorKey = key;
+            cursorId = id;
+            cursorInicio = new DateTime(ticks, DateTimeKind.Utc);
+        }
+
+        var query = dbContext.Assinaturas.AsNoTracking().AsQueryable();
+
+        if (clienteId.HasValue)
             query = query.Where(a => a.ClienteId == clienteId.Value);
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        if (cursorInicio.HasValue)
+            query = query.Where(a => a.DataInicioUtc >= cursorInicio.Value);
 
-        var items = await query
-            .OrderByDescending(a => a.DataInicioUtc)
+        var tieCount = cursorInicio.HasValue
+            ? await query.CountAsync(a => a.DataInicioUtc == cursorInicio.Value, cancellationToken)
+            : 0;
+
+        var rows = await query
+            .OrderBy(a => a.DataInicioUtc)
             .ThenBy(a => a.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Take(pageSize + tieCount + 1)
             .ToListAsync(cancellationToken);
 
-        return (items, totalCount);
+        return CursorPagination.Apply(
+            rows,
+            pageSize,
+            a => a.DataInicioUtc.Ticks.ToString(),
+            a => a.Id,
+            cursorKey,
+            cursorId);
     }
 }
