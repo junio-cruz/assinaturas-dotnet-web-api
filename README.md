@@ -16,6 +16,7 @@ src/
   Assinaturas.Application/     # Casos de uso (use cases) e DTOs
   Assinaturas.Infrastructure/  # EF Core, repositórios concretos, migrations
   Assinaturas.Api/             # Endpoints HTTP (minimal APIs), Program.cs
+  Notifications.Worker/        # Worker de notificações (consome eventos → envia e-mail via SMTP/Mailpit)
 tests/
   Assinaturas.UnitTests/
   Assinaturas.IntegrationTests/
@@ -61,10 +62,11 @@ curl http://localhost:8081/health
 | GET | `/planos?limit=20&cursor=&nome=&ativo=` | Lista planos (somente leitura, filtros) |
 | POST | `/assinaturas` | Cria uma assinatura (`Idempotency-Key` opcional) |
 | GET | `/assinaturas?limit=20&cursor=&clienteId=` | Lista assinaturas (paginação cursor) |
-| DELETE | `/assinaturas/{id}/cancelar` | Cancela uma assinatura |
+| DELETE | `/assinaturas/{id}/cancelar?motivo=` | Cancela uma assinatura (motivo opcional) |
 | POST | `/cobrancas` | Gera cobrança para assinatura (`Idempotency-Key`) |
 | GET | `/cobrancas?limit=20&cursor=&status=&assinaturaId=` | Lista cobranças (paginação cursor + filtros) |
 | POST | `/webhooks/pagamentos` | Recebe webhook de pagamento (assíncrono via fila) |
+| POST | `/auth/login-code` | Solicita código de acesso passwordless (evento `auth.login_code_requested`) |
 
 ## Webhooks de pagamento
 
@@ -72,10 +74,38 @@ curl http://localhost:8081/health
 
 ## Mensageria (Fase 2)
 
-- **RabbitMQ** via `docker-compose` (`rabbitmq:3-management`, fila `pagamentos.eventos`, DLQ `pagamentos.eventos.dlq`)
+- **RabbitMQ** via `docker-compose` (`rabbitmq:3-management`, exchange `assinaturas.events` direct)
 - **Outbox**: `outbox_messages` gravada na mesma transação do evento; `OutboxRelayService` publica com retry/backoff
-- **Worker**: `PagamentoEventConsumerService` consome, processa com retry (3x backoff) e envia falhas permanentes à DLQ
+- **Worker de pagamentos**: `PagamentoEventConsumerService` consome `pagamentos.eventos`, processa com retry (3x backoff) e envia falhas permanentes à DLQ
 - `Messaging:Enabled=false` desativa relay/consumer (usado nos testes)
+
+### Notifications.Worker (motor de notificações)
+
+Projeto executável separado na mesma solution. Consome a fila `notificacoes.eventos` e dispara e-mails via SMTP (**Mailpit** em dev local — UI em `http://localhost:8025`, SMTP em `localhost:1025`).
+
+Eventos consumidos (publicados pela API via outbox):
+
+| Evento | E-mail |
+|--------|--------|
+| `auth.login_code_requested` | Código de acesso passwordless (10 min de validade) |
+| `subscription.created` | Boas-vindas com plano, valor e próxima cobrança |
+| `subscription.canceled` | Confirmação de cancelamento (motivo + acesso até) |
+| `payment.succeeded` | Recibo/comprovante de pagamento |
+
+Confiabilidade do consumo:
+
+- **Idempotência**: tabela `processed_notifications` (SQLite, volume `notificacoes_data`) deduplica por `eventoId`
+- **Retry**: 3 tentativas com backoff exponencial por mensagem; SMTP indisponível gera retentativa
+- **DLQ**: falhas permanentes e mensagens inválidas vão para `notificacoes.eventos.dlq` (DLX `notificacoes.dlx`)
+- **Graceful shutdown**: `CancellationToken` em todo o pipeline
+
+```bash
+docker compose up -d        # sobe api + worker + rabbitmq + mailpit
+# ou localmente:
+dotnet run --project src/Notifications.Worker
+```
+
+> O código de login é emitido apenas no evento — não há endpoint de verificação/auth ainda. O `DELETE /cancelar` aceita `?motivo=` opcional e o acesso é considerado encerrado na data do cancelamento.
 
 ## Fluxo da requisição: Rota → UseCase → Repositório
 

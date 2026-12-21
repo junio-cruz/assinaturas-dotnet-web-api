@@ -191,6 +191,10 @@ public sealed class PagamentoEventConsumerService : BackgroundService
 
                 evento.RegistrarFalha();
                 await eventos.AtualizarAsync(evento, cancellationToken);
+
+                var dbContext = scope.ServiceProvider
+                    .GetRequiredService<Assinaturas.Infrastructure.Persistence.AssinaturasDbContext>();
+                await dbContext.SaveChangesAsync(cancellationToken);
             }
             catch (Exception ex)
             {

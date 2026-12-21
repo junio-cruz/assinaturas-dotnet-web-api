@@ -4,6 +4,7 @@
     <Project Path="src/Assinaturas.Application/Assinaturas.Application.csproj" />
     <Project Path="src/Assinaturas.Domain/Assinaturas.Domain.csproj" />
     <Project Path="src/Assinaturas.Infrastructure/Assinaturas.Infrastructure.csproj" />
+    <Project Path="src/Notifications.Worker/Notifications.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Assinaturas.IntegrationTests/Assinaturas.IntegrationTests.csproj" />

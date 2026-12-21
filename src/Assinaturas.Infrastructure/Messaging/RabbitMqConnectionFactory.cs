@@ -30,6 +30,9 @@ public sealed class RabbitMqConnectionFactory
         DeadLetterExchange = _configuration["RabbitMq:DeadLetterExchange"] ?? "assinaturas.dlx",
         QueueName = _configuration["RabbitMq:QueueName"] ?? "pagamentos.eventos",
         DeadLetterQueue = _configuration["RabbitMq:DeadLetterQueue"] ?? "pagamentos.eventos.dlq",
+        NotificationQueueName = _configuration["RabbitMq:NotificationQueueName"] ?? "notificacoes.eventos",
+        NotificationDeadLetterExchange = _configuration["RabbitMq:NotificationDeadLetterExchange"] ?? "notificacoes.dlx",
+        NotificationDeadLetterQueue = _configuration["RabbitMq:NotificationDeadLetterQueue"] ?? "notificacoes.eventos.dlq",
         MaxPublishRetries = int.TryParse(_configuration["RabbitMq:MaxPublishRetries"], out var mpr) ? mpr : 8,
         MaxConsumeRetries = int.TryParse(_configuration["RabbitMq:MaxConsumeRetries"], out var mcr) ? mcr : 3
     };
@@ -100,5 +103,34 @@ public sealed class RabbitMqConnectionFactory
 
         channel.QueueBind(options.QueueName, options.ExchangeName, "pagamento.evento.recebido");
         channel.QueueBind(options.DeadLetterQueue, options.DeadLetterExchange, "pagamento.evento.recebido");
+
+        // Topologia do Notifications.Worker: fila dedicada aos eventos de domínio
+        // consumidos para envio de e-mail, com DLX/DLQ próprias.
+        channel.ExchangeDeclare(options.NotificationDeadLetterExchange, ExchangeType.Direct, durable: true, autoDelete: false);
+
+        var notificationQueueArgs = new Dictionary<string, object>
+        {
+            ["x-dead-letter-exchange"] = options.NotificationDeadLetterExchange
+        };
+
+        channel.QueueDeclare(
+            queue: options.NotificationQueueName,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: notificationQueueArgs);
+
+        channel.QueueDeclare(
+            queue: options.NotificationDeadLetterQueue,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: null);
+
+        foreach (var routingKey in RabbitMqOptions.NotificationRoutingKeys)
+        {
+            channel.QueueBind(options.NotificationQueueName, options.ExchangeName, routingKey);
+            channel.QueueBind(options.NotificationDeadLetterQueue, options.NotificationDeadLetterExchange, routingKey);
+        }
     }
 }

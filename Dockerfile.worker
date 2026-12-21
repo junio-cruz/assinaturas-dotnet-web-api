@@ -1,0 +1,27 @@
+# --- Estágio 1: Build e Publish ---
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY src/Notifications.Worker/Notifications.Worker.csproj src/Notifications.Worker/
+
+RUN dotnet restore src/Notifications.Worker/Notifications.Worker.csproj
+
+COPY src/Notifications.Worker/ src/Notifications.Worker/
+
+RUN dotnet publish src/Notifications.Worker/Notifications.Worker.csproj \
+    -c Release \
+    -o /app/publish \
+    /p:UseAppHost=false
+
+# --- Estágio 2: Runtime ---
+FROM mcr.microsoft.com/dotnet/runtime:10.0 AS final
+WORKDIR /app
+
+RUN mkdir -p /app/data && chown -R app:app /app
+USER app
+
+ENV ConnectionStrings__NotificationsDb="Data Source=/app/data/notificacoes.db"
+
+COPY --from=build /app/publish .
+
+ENTRYPOINT ["dotnet", "Notifications.Worker.dll"]

@@ -10,8 +10,9 @@ internal sealed class EfAssinaturaRepository(AssinaturasDbContext dbContext) : I
 {
     public async Task AdicionarAsync(Assinatura assinatura, CancellationToken cancellationToken = default)
     {
+        // Não chama SaveChanges: a persistência ocorre junto com o OutboxMessage
+        // na mesma transação, garantindo o padrão Transactional Outbox.
         await dbContext.Assinaturas.AddAsync(assinatura, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<Assinatura?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -30,8 +31,9 @@ internal sealed class EfAssinaturaRepository(AssinaturasDbContext dbContext) : I
 
     public async Task AtualizarAsync(Assinatura assinatura, CancellationToken cancellationToken = default)
     {
+        // Não chama SaveChanges: a persistência ocorre junto com o OutboxMessage
+        // na mesma transação, garantindo o padrão Transactional Outbox.
         dbContext.Assinaturas.Update(assinatura);
-        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<(IReadOnlyList<Assinatura> Items, string? NextCursor)> ListarPaginadoAsync(

@@ -1,4 +1,5 @@
-﻿using Assinaturas.Application.UseCases.CriarAssinatura;
+﻿using Assinaturas.Application.Common.Messaging;
+using Assinaturas.Application.UseCases.CriarAssinatura;
 using Assinaturas.Domain.Entities;
 using Assinaturas.Domain.Repositories;
 
@@ -18,6 +19,21 @@ public class CriarAssinaturaUseCaseTests
             bool? ativo = null,
             CancellationToken cancellationToken = default)
             => Task.FromResult<(IReadOnlyList<Plano>, string?)>(([], null));
+    }
+
+    private sealed class FakeClienteRepository(Cliente? cliente) : IClienteRepository
+    {
+        public Task AdicionarAsync(Cliente cliente, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task<Cliente?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken = default)
+            => Task.FromResult(cliente?.Id == id ? cliente : null);
+
+        public Task<(IReadOnlyList<Cliente> Items, string? NextCursor)> ListarPaginadoAsync(
+            int pageSize,
+            string? cursor = null,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<(IReadOnlyList<Cliente>, string?)>(([], null));
     }
 
     private sealed class FakeAssinaturaRepository : IAssinaturaRepository
@@ -56,32 +72,63 @@ public class CriarAssinaturaUseCaseTests
         }
     }
 
+    private sealed class FakeOutboxStore : IOutboxStore
+    {
+        public readonly List<(string TipoEvento, string ConteudoJson)> Mensagens = [];
+
+        public Task EnfileirarAsync(
+            string tipoEvento,
+            string conteudoJson,
+            CancellationToken cancellationToken = default)
+        {
+            Mensagens.Add((tipoEvento, conteudoJson));
+            return Task.CompletedTask;
+        }
+    }
+
+    private static (CriarAssinaturaUseCase UseCase, FakeAssinaturaRepository Assinaturas, FakeOutboxStore Outbox)
+        CriarUseCase(Plano plano, Cliente? cliente = null)
+    {
+        var clienteId = cliente?.Id ?? Guid.NewGuid();
+        cliente ??= new Cliente(clienteId, "Cliente Teste", "cliente@teste.com", null, DateTime.UtcNow);
+
+        var assinaturas = new FakeAssinaturaRepository();
+        var outbox = new FakeOutboxStore();
+        var useCase = new CriarAssinaturaUseCase(
+            new FakePlanoRepository(plano),
+            new FakeClienteRepository(cliente),
+            assinaturas,
+            outbox);
+
+        return (useCase, assinaturas, outbox);
+    }
+
     [Fact]
     public async Task Deve_criar_assinatura_quando_plano_estiver_ativo()
     {
         var plano = new Plano(Guid.NewGuid(), "Starter", 99.00m, ativo: true);
-        var planoRepo = new FakePlanoRepository(plano);
-        var assinaturaRepo = new FakeAssinaturaRepository();
-        var useCase = new CriarAssinaturaUseCase(planoRepo, assinaturaRepo);
+        var cliente = new Cliente(Guid.NewGuid(), "Cliente Teste", "cliente@teste.com", null, DateTime.UtcNow);
+        var (useCase, assinaturaRepo, outbox) = CriarUseCase(plano, cliente);
 
         var resultado = await useCase.ExecutarAsync(
-            new CriarAssinaturaCommand(Guid.NewGuid(), plano.Id));
+            new CriarAssinaturaCommand(cliente.Id, plano.Id));
 
         Assert.Equal(StatusAssinatura.Ativa, resultado.Status);
         Assert.Single(assinaturaRepo.Salvas);
+        Assert.Single(outbox.Mensagens);
+        Assert.Equal(EventosDominio.SubscriptionCreated, outbox.Mensagens[0].TipoEvento);
     }
 
     [Fact]
-    public async Task Deve_falhar_quando_plano_estiver_inativo()
+    public async Task Nao_deve_emitir_evento_quando_plano_estiver_inativo()
     {
         var plano = new Plano(Guid.NewGuid(), "Legado", 79.00m, ativo: false);
-        var planoRepo = new FakePlanoRepository(plano);
-        var assinaturaRepo = new FakeAssinaturaRepository();
-        var useCase = new CriarAssinaturaUseCase(planoRepo, assinaturaRepo);
+        var (useCase, assinaturaRepo, outbox) = CriarUseCase(plano);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             useCase.ExecutarAsync(new CriarAssinaturaCommand(Guid.NewGuid(), plano.Id)));
 
         Assert.Empty(assinaturaRepo.Salvas);
+        Assert.Empty(outbox.Mensagens);
     }
 }

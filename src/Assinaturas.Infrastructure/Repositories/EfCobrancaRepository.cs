@@ -31,8 +31,9 @@ internal sealed class EfCobrancaRepository(AssinaturasDbContext dbContext) : ICo
 
     public async Task AtualizarAsync(Cobranca cobranca, CancellationToken cancellationToken = default)
     {
+        // Não chama SaveChanges: a persistência ocorre junto com o OutboxMessage
+        // na mesma transação, garantindo o padrão Transactional Outbox.
         dbContext.Cobrancas.Update(cobranca);
-        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<(IReadOnlyList<Cobranca> Items, string? NextCursor)> ListarPaginadoAsync(

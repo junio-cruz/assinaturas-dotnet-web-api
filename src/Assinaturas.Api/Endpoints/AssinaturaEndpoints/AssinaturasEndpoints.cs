@@ -28,13 +28,14 @@ public static class AssinaturasEndpoints
         
        group.MapDelete("/{id:guid}/cancelar", async (
             Guid id,
+            [FromQuery] string? motivo,
             [FromServices] CancelarAssinaturaUseCase useCase,
             CancellationToken cancellationToken) =>
             {
                 if (id == Guid.Empty)
                     return Results.BadRequest(new { error = "O ID da assinatura é obrigatório e deve ser um GUID válido." });
 
-                await useCase.ExecutarAsync(new CancelarAssinaturaCommand(id), cancellationToken);
+                await useCase.ExecutarAsync(new CancelarAssinaturaCommand(id, motivo), cancellationToken);
                 return Results.NoContent();
             });
 

@@ -28,6 +28,7 @@ app.MapClientesEndpoints();
 app.MapPlanosEndpoints();
 app.MapCobrancasEndpoints();
 app.MapWebhooksEndpoints();
+app.MapAuthEndpoints();
 
 app.Run();
 

@@ -20,6 +20,33 @@ services:
       - rabbitmq
     restart: unless-stopped
 
+  notifications-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: assinaturas-notifications-worker
+    environment:
+      - RabbitMq__HostName=rabbitmq
+      - RabbitMq__Port=5672
+      - RabbitMq__UserName=guest
+      - RabbitMq__Password=guest
+      - RabbitMq__ExchangeName=assinaturas.events
+      - RabbitMq__QueueName=notificacoes.eventos
+      - RabbitMq__DeadLetterExchange=notificacoes.dlx
+      - RabbitMq__DeadLetterQueue=notificacoes.eventos.dlq
+      - Smtp__Host=mailpit
+      - Smtp__Port=1025
+      - Smtp__From=noreply@assinaturas.local
+      - Smtp__FromName=Plataforma de Assinaturas
+      - Smtp__EnableSsl=false
+      - ConnectionStrings__NotificationsDb=Data Source=/app/data/notificacoes.db
+    volumes:
+      - notificacoes_data:/app/data
+    depends_on:
+      - rabbitmq
+      - mailpit
+    restart: unless-stopped
+
   rabbitmq:
     image: rabbitmq:3-management
     container_name: assinaturas-rabbitmq
@@ -33,6 +60,15 @@ services:
       - rabbitmq_data:/var/lib/rabbitmq
     restart: unless-stopped
 
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: assinaturas-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    restart: unless-stopped
+
 volumes:
   assinaturas_data:
+  notificacoes_data:
   rabbitmq_data:

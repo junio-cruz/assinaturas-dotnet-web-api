@@ -1,6 +1,7 @@
 using Assinaturas.Application.UseCases.CancelarAssinatura;
 using Assinaturas.Application.UseCases.CriarAssinatura;
 using Assinaturas.Application.UseCases.CriarCliente;
+using Assinaturas.Application.UseCases.EmitirCodigoLogin;
 using Assinaturas.Application.UseCases.GerarCobranca;
 using Assinaturas.Application.UseCases.ListarAssinaturas;
 using Assinaturas.Application.UseCases.ListarClientes;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<ListarCobrancasUseCase>();
         services.AddScoped<ReceberWebhookPagamentoUseCase>();
         services.AddScoped<ProcessarEventoPagamentoUseCase>();
+        services.AddScoped<EmitirCodigoLoginUseCase>();
 
         return services;
     }

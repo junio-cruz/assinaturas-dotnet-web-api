@@ -32,7 +32,8 @@ internal sealed class EfPagamentoEventoRepository(AssinaturasDbContext dbContext
 
     public async Task AtualizarAsync(PagamentoEvento evento, CancellationToken cancellationToken = default)
     {
+        // Não chama SaveChanges: a persistência ocorre junto com o OutboxMessage
+        // na mesma transação, garantindo o padrão Transactional Outbox.
         dbContext.PagamentoEventos.Update(evento);
-        await dbContext.SaveChangesAsync(cancellationToken);
     }
 }
