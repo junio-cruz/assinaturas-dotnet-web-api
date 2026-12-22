@@ -1,6 +1,7 @@
 using Assinaturas.Application.UseCases.CancelarAssinatura;
 using Assinaturas.Application.UseCases.CriarAssinatura;
 using Assinaturas.Application.UseCases.CriarCliente;
+using Assinaturas.Application.UseCases.CriarPlano;
 using Assinaturas.Application.UseCases.EstornarCobranca;
 using Assinaturas.Application.UseCases.GerarCobranca;
 using Assinaturas.Application.UseCases.ListarAssinaturas;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<CriarClienteUseCase>();
         services.AddScoped<ListarClientesUseCase>();
         services.AddScoped<ListarPlanosUseCase>();
+        services.AddScoped<CriarPlanoUseCase>();
         services.AddScoped<GerarCobrancaUseCase>();
         services.AddScoped<ListarCobrancasUseCase>();
         services.AddScoped<EstornarCobrancaUseCase>();

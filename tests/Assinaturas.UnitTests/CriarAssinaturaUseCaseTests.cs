@@ -12,6 +12,12 @@ public class CriarAssinaturaUseCaseTests
         public Task<Plano?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken = default)
             => Task.FromResult(plano);
 
+        public Task AdicionarAsync(Plano plano, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task<bool> ExisteNomeAsync(string nome, CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
         public Task<(IReadOnlyList<Plano> Items, string? NextCursor)> ListarPaginadoAsync(
             int pageSize,
             string? cursor = null,

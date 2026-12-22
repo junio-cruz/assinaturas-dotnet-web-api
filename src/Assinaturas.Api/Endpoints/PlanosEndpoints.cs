@@ -1,3 +1,4 @@
+using Assinaturas.Application.UseCases.CriarPlano;
 using Assinaturas.Application.UseCases.ListarPlanos;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,6 +30,18 @@ public static class PlanosEndpoints
             return Results.Ok(resultado);
         });
 
+        group.MapPost("/", async (
+            CriarPlanoRequest request,
+            [FromServices] CriarPlanoUseCase useCase,
+            CancellationToken cancellationToken) =>
+        {
+            var command = new CriarPlanoCommand(request.Nome, request.PrecoMensal, request.Ativo ?? true);
+            var plano = await useCase.ExecutarAsync(command, cancellationToken);
+            return Results.Created($"/planos/{plano.Id}", plano);
+        });
+
         return app;
     }
 }
+
+public sealed record CriarPlanoRequest(string Nome, decimal PrecoMensal, bool? Ativo);

@@ -11,6 +11,17 @@ public sealed class InMemoryPlanoRepository : IPlanoRepository
         new Plano(Guid.Parse("11111111-1111-1111-1111-111111111111"), "Pro Mensal", 199.90m)
     ];
 
+    public Task AdicionarAsync(Plano plano, CancellationToken cancellationToken = default)
+    {
+        Planos.Add(plano);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ExisteNomeAsync(string nome, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Planos.Any(p => p.Nome == nome));
+    }
+
     public Task<Plano?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return Task.FromResult<Plano?>(Planos.FirstOrDefault(p => p.Id == id));

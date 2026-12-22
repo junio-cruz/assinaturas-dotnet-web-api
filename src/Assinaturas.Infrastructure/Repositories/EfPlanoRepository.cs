@@ -15,6 +15,19 @@ internal sealed class EfPlanoRepository(AssinaturasDbContext dbContext) : IPlano
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
+    public async Task AdicionarAsync(Plano plano, CancellationToken cancellationToken = default)
+    {
+        dbContext.Planos.Add(plano);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<bool> ExisteNomeAsync(string nome, CancellationToken cancellationToken = default)
+    {
+        return dbContext.Planos
+            .AsNoTracking()
+            .AnyAsync(p => p.Nome == nome, cancellationToken);
+    }
+
     public async Task<(IReadOnlyList<Plano> Items, string? NextCursor)> ListarPaginadoAsync(
         int pageSize,
         string? cursor = null,
