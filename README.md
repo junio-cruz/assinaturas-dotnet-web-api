@@ -66,19 +66,27 @@ curl http://localhost:8081/health
 | POST | `/cobrancas` | Gera cobrança para assinatura (`Idempotency-Key`) |
 | GET | `/cobrancas?limit=20&cursor=&status=&assinaturaId=` | Lista cobranças (paginação cursor + filtros) |
 | POST | `/webhooks/pagamentos` | Recebe webhook de pagamento (assíncrono via fila) |
+| POST | `/auth/register` | Cria conta de cliente (`role=Customer`) — público (`201`) |
 | POST | `/auth/request-code` | Envia código de acesso passwordless por e-mail (`202`) |
-| POST | `/auth/verify-code` | Valida código e emite JWT de sessão (`200`) |
+| POST | `/auth/verify-code` | Valida código e emite JWT (`200`, inclui `role` e `customerId`) |
 | POST | `/auth/logout` | Revoga a sessão (requer `Authorization: Bearer`) (`204`) |
+| GET | `/me/assinatura` | Assinatura atual do cliente do token (`CustomerOnly`) |
+| POST | `/me/assinatura` | Cria assinatura do cliente do token + 1ª cobrança (`Idempotency-Key`) |
+| POST | `/me/assinatura/cancel` | Cancela a assinatura ativa do cliente (`204`) |
+| GET | `/me/planos` | Planos ativos (catálogo do cliente) |
+| GET | `/me/cobrancas` | Cobranças do cliente do token (cursor + `status`) |
+| POST | `/me/cobrancas/{id}/pagar` | Simula pagamento da fatura (emite `payment.succeeded`) |
 
-> `/clientes`, `/planos`, `/assinaturas` e `/cobrancas` exigem `Authorization: Bearer <jwt>`.
+> `/clientes`, `/planos`, `/assinaturas` e `/cobrancas` exigem `Authorization: Bearer <jwt>` com claim `role=Admin` (**policy `AdminOnly`**). As rotas `/me/*` exigem `role=Customer` (**policy `CustomerOnly`**) e derivam o `customerId` **sempre do token** — nunca de parâmetros do request (proteção contra IDOR/BOLA). Admin seed: `admin@local.dev` (configurável via `Auth:AdminEmail`).
 
-## Autenticação (passwordless + JWT)
+## Autenticação e autorização (RBAC + passwordless)
 
-Fluxo em duas etapas, totalmente local:
+Dois perfis de usuário (`usuarios.Role`): **Admin** (opera o painel global e o agente) e **Customer** (portal `/me/*`). O `customerId` do JWT vem de `Usuario.ClienteId` — o cliente nunca informa IDs de recursos.
 
-1. `POST /auth/request-code { "email" }` — valida o e-mail, persiste um `DesafioLogin` (código de 6 dígitos armazenado como **hash SHA-256**, validade de 10 min, máx. 5 tentativas) e dispara o evento `auth.login_code_requested` via outbox → `Notifications.Worker` envia o e-mail pelo Mailpit. Desafios anteriores do mesmo e-mail são revogados.
-2. `POST /auth/verify-code { "email", "codigo" }` — confere hash, expiração e tentativas; em caso de sucesso cria uma `SessaoAuth` (7 dias) e retorna um **JWT** (`sub`, `email`, `sid`, `jti`) → `200`.
-3. `POST /auth/logout` — revoga a sessão identificada pelo claim `sid` → `204`.
+1. `POST /auth/register { "nome", "email" }` — cria `Cliente` + `Usuario(role=Customer)` → `201` (público).
+2. `POST /auth/request-code { "email" }` — valida o e-mail, persiste um `DesafioLogin` (código de 6 dígitos armazenado como **hash SHA-256**, validade de 10 min, máx. 5 tentativas) e dispara o evento `auth.login_code_requested` via outbox → `Notifications.Worker` envia o e-mail pelo Mailpit. Desafios anteriores do mesmo e-mail são revogados.
+3. `POST /auth/verify-code { "email", "codigo" }` — confere hash, expiração e tentativas; exige `Usuario` cadastrado; cria `SessaoAuth` (7 dias) e retorna um **JWT** com `sub` (= `usuarioId`), `email`, `sid`, `jti`, `role` e `customerId` (quando Customer) → `200`.
+4. `POST /auth/logout` — revoga a sessão identificada pelo claim `sid` → `204`.
 
 **Validação do token:** JwtBearer (HMAC-SHA256, chave em `Jwt:Key` — valor de dev commitado, **troque em produção** via user-secrets/env). Além da assinatura/expiração, `OnTokenValidated` consulta `sessoes_auth` e rejeita sessões revogadas/expiradas — ou seja, o logout invalida o JWT na hora.
 
@@ -107,6 +115,8 @@ Eventos consumidos (publicados pela API via outbox):
 | `subscription.created` | Boas-vindas com plano, valor e próxima cobrança |
 | `subscription.canceled` | Confirmação de cancelamento (motivo + acesso até) |
 | `payment.succeeded` | Recibo/comprovante de pagamento |
+| `payment.failed` | Aviso de pagamento recusado (webhook `Recusado`) |
+| `payment.refunded` | Confirmação de estorno (admin `/estornar` ou webhook `Estornado`) |
 
 Confiabilidade do consumo:
 
@@ -121,7 +131,7 @@ docker compose up -d        # sobe api + worker + rabbitmq + mailpit
 dotnet run --project src/Notifications.Worker
 ```
 
-> O e-mail de login é enviado pelo worker; a verificação do código acontece na API (`/auth/verify-code`). O `DELETE /cancelar` aceita `?motivo=` opcional e o acesso é considerado encerrado na data do cancelamento.
+> O e-mail de login é enviado pelo worker; a verificação do código acontece na API (`/auth/verify-code`). O `DELETE /cancelar` aceita `?motivo=` opcional e o acesso é considerado encerrado na data do cancelamento. Toda assinatura criada — admin ou portal do cliente — já nasce com a **primeira cobrança** (vencimento = início + 1 mês, na mesma transação).
 
 ## Fluxo da requisição: Rota → UseCase → Repositório
 
