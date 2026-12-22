@@ -7,4 +7,5 @@ public sealed record CriarAssinaturaResult(
     Guid ClienteId,
     Guid PlanoId,
     StatusAssinatura Status,
-    DateTime DataInicioUtc);
+    DateTime DataInicioUtc,
+    Guid? PrimeiraCobrancaId = null);

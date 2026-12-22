@@ -10,7 +10,9 @@ public sealed record VerifyLoginCodeResult(
     string Token,
     string TokenType,
     DateTime ExpiraEmUtc,
-    string Email);
+    string Email,
+    string Role,
+    Guid? ClienteId);
 
 public sealed class VerifyLoginCodeUseCase
 {
@@ -18,15 +20,18 @@ public sealed class VerifyLoginCodeUseCase
 
     private readonly IDesafioLoginRepository _desafioRepository;
     private readonly ISessaoAuthRepository _sessaoRepository;
+    private readonly IUsuarioRepository _usuarioRepository;
     private readonly ISessaoTokenService _tokenService;
 
     public VerifyLoginCodeUseCase(
         IDesafioLoginRepository desafioRepository,
         ISessaoAuthRepository sessaoRepository,
+        IUsuarioRepository usuarioRepository,
         ISessaoTokenService tokenService)
     {
         _desafioRepository = desafioRepository;
         _sessaoRepository = sessaoRepository;
+        _usuarioRepository = usuarioRepository;
         _tokenService = tokenService;
     }
 
@@ -68,6 +73,9 @@ public sealed class VerifyLoginCodeUseCase
         desafio.MarcarComoUsado(agora);
         await _desafioRepository.AtualizarAsync(desafio, cancellationToken);
 
+        var usuario = await _usuarioRepository.ObterPorEmailAsync(email, cancellationToken)
+            ?? throw new CodigoLoginInvalidoException("Nenhuma conta encontrada para este e-mail. Crie uma conta primeiro.");
+
         var sessao = new SessaoAuth(
             Guid.NewGuid(),
             email,
@@ -76,12 +84,14 @@ public sealed class VerifyLoginCodeUseCase
 
         await _sessaoRepository.AdicionarAsync(sessao, cancellationToken);
 
-        var token = _tokenService.GerarToken(sessao);
+        var token = _tokenService.GerarToken(sessao, usuario);
 
         return new VerifyLoginCodeResult(
             token.Token,
             "Bearer",
             token.ExpiraEmUtc,
-            sessao.Email);
+            sessao.Email,
+            usuario.Role.ToString(),
+            usuario.ClienteId);
     }
 }

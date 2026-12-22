@@ -9,7 +9,7 @@ public static class PlanosEndpoints
     {
         var group = app.MapGroup("/planos")
             .WithTags("Planos")
-            .RequireAuthorization();
+            .RequireAuthorization("AdminOnly");
 
         group.MapGet("/", async (
             int? limit,

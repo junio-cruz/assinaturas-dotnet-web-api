@@ -62,11 +62,22 @@ public sealed class ProcessarEventoPagamentoUseCase
         evento.MarcarComoProcessado();
         await _eventoRepository.AtualizarAsync(evento, cancellationToken);
 
-        if (evento.TipoEvento == TipoEventoPagamento.Aprovado)
-            await EnfileirarPagamentoSucceededAsync(cobranca, cancellationToken);
+        switch (evento.TipoEvento)
+        {
+            case TipoEventoPagamento.Aprovado:
+                await EnfileirarEventoCobrancaAsync(EventosDominio.PaymentSucceeded, cobranca, cancellationToken);
+                break;
+            case TipoEventoPagamento.Recusado:
+                await EnfileirarEventoCobrancaAsync(EventosDominio.PaymentFailed, cobranca, cancellationToken);
+                break;
+            case TipoEventoPagamento.Estornado:
+                await EnfileirarEventoCobrancaAsync(EventosDominio.PaymentRefunded, cobranca, cancellationToken);
+                break;
+        }
     }
 
-    private async Task EnfileirarPagamentoSucceededAsync(
+    private async Task EnfileirarEventoCobrancaAsync(
+        string tipoEvento,
         Cobranca cobranca,
         CancellationToken cancellationToken)
     {
@@ -79,18 +90,20 @@ public sealed class ProcessarEventoPagamentoUseCase
         var mensagem = JsonSerializer.Serialize(new
         {
             eventoId,
-            tipoEvento = EventosDominio.PaymentSucceeded,
+            tipoEvento,
             cobrancaId = cobranca.Id,
             assinaturaId = cobranca.AssinaturaId,
             clienteId = cliente?.Id,
             clienteNome = cliente?.Nome,
             clienteEmail = cliente?.Email,
             valor = cobranca.Valor,
+            status = cobranca.Status.ToString(),
             pagoEmUtc = cobranca.PagoEmUtc,
             vencimentoUtc = cobranca.VencimentoUtc,
-            reciboNumero = cobranca.Id.ToString("N")[..12].ToUpperInvariant()
+            reciboNumero = cobranca.Id.ToString("N")[..12].ToUpperInvariant(),
+            ocorridoEmUtc = DateTime.UtcNow
         }, JsonOptions);
 
-        await _outboxStore.EnfileirarAsync(EventosDominio.PaymentSucceeded, mensagem, cancellationToken);
+        await _outboxStore.EnfileirarAsync(tipoEvento, mensagem, cancellationToken);
     }
 }

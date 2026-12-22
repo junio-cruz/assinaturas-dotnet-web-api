@@ -35,6 +35,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ClockSkew = TimeSpan.Zero
         };
 
+        // Mantém os nomes literais das claims ("role", "customerId", "sid")
+        // sem o mapeamento para ClaimTypes do JwtSecurityTokenHandler.
+        options.MapInboundClaims = false;
+
         options.Events = new JwtBearerEvents
         {
             OnTokenValidated = async context =>
@@ -56,7 +60,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireAuthenticatedUser().RequireClaim("role", "Admin"));
+
+    options.AddPolicy("CustomerOnly", policy =>
+        policy.RequireAuthenticatedUser().RequireClaim("role", "Customer"));
+});
 
 builder.Services.AddCors(options =>
 {
@@ -90,6 +101,7 @@ app.MapPlanosEndpoints();
 app.MapCobrancasEndpoints();
 app.MapWebhooksEndpoints();
 app.MapAuthEndpoints();
+app.MapMeEndpoints();
 
 app.Run();
 

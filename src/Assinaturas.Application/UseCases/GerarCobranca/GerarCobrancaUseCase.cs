@@ -1,3 +1,4 @@
+using Assinaturas.Application.Common.Messaging;
 using Assinaturas.Domain.Entities;
 using Assinaturas.Domain.Repositories;
 
@@ -20,15 +21,18 @@ public sealed class GerarCobrancaUseCase
     private readonly IAssinaturaRepository _assinaturaRepository;
     private readonly IPlanoRepository _planoRepository;
     private readonly ICobrancaRepository _cobrancaRepository;
+    private readonly IOutboxStore _outboxStore;
 
     public GerarCobrancaUseCase(
         IAssinaturaRepository assinaturaRepository,
         IPlanoRepository planoRepository,
-        ICobrancaRepository cobrancaRepository)
+        ICobrancaRepository cobrancaRepository,
+        IOutboxStore outboxStore)
     {
         _assinaturaRepository = assinaturaRepository;
         _planoRepository = planoRepository;
         _cobrancaRepository = cobrancaRepository;
+        _outboxStore = outboxStore;
     }
 
     public async Task<GerarCobrancaResult> ExecutarAsync(
@@ -69,6 +73,7 @@ public sealed class GerarCobrancaUseCase
             command.IdempotencyKey);
 
         await _cobrancaRepository.AdicionarAsync(cobranca, cancellationToken);
+        await _outboxStore.SalvarAlteracoesAsync(cancellationToken);
 
         return new GerarCobrancaResult(
             cobranca.Id,

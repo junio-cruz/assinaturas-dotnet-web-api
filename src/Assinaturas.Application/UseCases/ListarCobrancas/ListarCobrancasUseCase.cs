@@ -8,7 +8,8 @@ public sealed record ListarCobrancasQuery(
     int PageSize = 20,
     string? Cursor = null,
     StatusCobranca? Status = null,
-    Guid? AssinaturaId = null);
+    Guid? AssinaturaId = null,
+    Guid? ClienteId = null);
 
 public sealed record CobrancaResumoDto(
     Guid Id,
@@ -36,6 +37,7 @@ public sealed class ListarCobrancasUseCase
             query.Cursor,
             query.Status,
             query.AssinaturaId,
+            query.ClienteId,
             cancellationToken);
 
         var dtos = items

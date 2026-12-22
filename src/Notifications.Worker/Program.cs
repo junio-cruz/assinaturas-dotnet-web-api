@@ -27,6 +27,7 @@ builder.Services.AddSingleton<INotificationHandler, AuthLoginCodeHandler>();
 builder.Services.AddSingleton<INotificationHandler, SubscriptionCreatedHandler>();
 builder.Services.AddSingleton<INotificationHandler, SubscriptionCanceledHandler>();
 builder.Services.AddSingleton<INotificationHandler, PaymentSucceededHandler>();
+builder.Services.AddSingleton<INotificationHandler, PaymentFailedHandler>();
 builder.Services.AddSingleton<INotificationHandler, PaymentRefundedHandler>();
 
 builder.Services.AddHostedService<NotificationConsumerService>();

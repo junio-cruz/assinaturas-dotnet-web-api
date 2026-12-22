@@ -36,6 +36,11 @@ public sealed class EfOutboxStore(AssinaturasDbContext dbContext) : IOutboxStore
         }
     }
 
+    public async Task SalvarAlteracoesAsync(CancellationToken cancellationToken = default)
+    {
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     private static bool IsUniqueViolation(DbUpdateException exception)
     {
         for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)

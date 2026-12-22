@@ -12,17 +12,20 @@ public sealed class CriarAssinaturaUseCase
     private readonly IPlanoRepository _planoRepository;
     private readonly IClienteRepository _clienteRepository;
     private readonly IAssinaturaRepository _assinaturaRepository;
+    private readonly ICobrancaRepository _cobrancaRepository;
     private readonly IOutboxStore _outboxStore;
 
     public CriarAssinaturaUseCase(
         IPlanoRepository planoRepository,
         IClienteRepository clienteRepository,
         IAssinaturaRepository assinaturaRepository,
+        ICobrancaRepository cobrancaRepository,
         IOutboxStore outboxStore)
     {
         _planoRepository = planoRepository;
         _clienteRepository = clienteRepository;
         _assinaturaRepository = assinaturaRepository;
+        _cobrancaRepository = cobrancaRepository;
         _outboxStore = outboxStore;
     }
 
@@ -65,6 +68,17 @@ public sealed class CriarAssinaturaUseCase
 
         await _assinaturaRepository.AdicionarAsync(assinatura, cancellationToken);
 
+        // Toda assinatura nova já nasce com a primeira cobrança (vencimento = +1 mês,
+        // alinhado ao "próxima cobrança" comunicado no e-mail de boas-vindas).
+        var cobranca = new Cobranca(
+            Guid.NewGuid(),
+            assinatura.Id,
+            plano.PrecoMensal,
+            assinatura.DataInicioUtc.AddMonths(1),
+            idempotencyKey: $"cobranca:{assinatura.Id}");
+
+        await _cobrancaRepository.AdicionarAsync(cobranca, cancellationToken);
+
         var eventoId = Guid.NewGuid();
         var mensagem = JsonSerializer.Serialize(new
         {
@@ -78,7 +92,8 @@ public sealed class CriarAssinaturaUseCase
             planoNome = plano.Nome,
             valorMensal = plano.PrecoMensal,
             inicioUtc = assinatura.DataInicioUtc,
-            proximaCobrancaUtc = assinatura.DataInicioUtc.AddMonths(1)
+            proximaCobrancaUtc = cobranca.VencimentoUtc,
+            cobrancaId = cobranca.Id
         }, JsonOptions);
 
         await _outboxStore.EnfileirarAsync(EventosDominio.SubscriptionCreated, mensagem, cancellationToken);
@@ -88,6 +103,7 @@ public sealed class CriarAssinaturaUseCase
             assinatura.ClienteId,
             assinatura.PlanoId,
             assinatura.Status,
-            assinatura.DataInicioUtc);
+            assinatura.DataInicioUtc,
+            cobranca.Id);
     }
 }

@@ -6,5 +6,5 @@ public sealed record TokenEmitido(string Token, DateTime ExpiraEmUtc);
 
 public interface ISessaoTokenService
 {
-    TokenEmitido GerarToken(SessaoAuth sessao);
+    TokenEmitido GerarToken(SessaoAuth sessao, Usuario? usuario = null);
 }

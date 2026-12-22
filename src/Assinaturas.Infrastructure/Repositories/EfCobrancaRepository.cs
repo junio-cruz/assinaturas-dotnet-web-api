@@ -10,8 +10,9 @@ internal sealed class EfCobrancaRepository(AssinaturasDbContext dbContext) : ICo
 {
     public async Task AdicionarAsync(Cobranca cobranca, CancellationToken cancellationToken = default)
     {
+        // Não chama SaveChanges: a persistência ocorre junto com o OutboxMessage
+        // (ou SalvarAlteracoesAsync) na mesma transação.
         await dbContext.Cobrancas.AddAsync(cobranca, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<Cobranca?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -41,6 +42,7 @@ internal sealed class EfCobrancaRepository(AssinaturasDbContext dbContext) : ICo
         string? cursor = null,
         StatusCobranca? status = null,
         Guid? assinaturaId = null,
+        Guid? clienteId = null,
         CancellationToken cancellationToken = default)
     {
         pageSize = CursorPagination.ClampPageSize(pageSize);
@@ -65,6 +67,14 @@ internal sealed class EfCobrancaRepository(AssinaturasDbContext dbContext) : ICo
 
         if (assinaturaId.HasValue)
             query = query.Where(c => c.AssinaturaId == assinaturaId.Value);
+
+        if (clienteId.HasValue)
+        {
+            var assinaturaIds = dbContext.Assinaturas
+                .Where(a => a.ClienteId == clienteId.Value)
+                .Select(a => a.Id);
+            query = query.Where(c => assinaturaIds.Contains(c.AssinaturaId));
+        }
 
         if (cursorVencimento.HasValue)
             query = query.Where(c => c.VencimentoUtc >= cursorVencimento.Value);

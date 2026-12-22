@@ -19,6 +19,7 @@ public sealed class RabbitMqOptions
         "subscription.created",
         "subscription.canceled",
         "payment.succeeded",
+        "payment.failed",
         "payment.refunded"
     ];
 }

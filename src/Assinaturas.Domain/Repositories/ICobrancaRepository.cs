@@ -13,5 +13,6 @@ public interface ICobrancaRepository
         string? cursor = null,
         StatusCobranca? status = null,
         Guid? assinaturaId = null,
+        Guid? clienteId = null,
         CancellationToken cancellationToken = default);
 }

@@ -12,7 +12,7 @@ public static class ClientesEndpoints
     {
         var group = app.MapGroup("/clientes")
             .WithTags("Clientes")
-            .RequireAuthorization();
+            .RequireAuthorization("AdminOnly");
 
         group.MapPost("/", async (
             [FromBody] CriarClienteRequest request,

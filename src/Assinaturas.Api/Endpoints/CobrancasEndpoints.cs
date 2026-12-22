@@ -13,7 +13,7 @@ public static class CobrancasEndpoints
     {
         var group = app.MapGroup("/cobrancas")
             .WithTags("Cobranças")
-            .RequireAuthorization();
+            .RequireAuthorization("AdminOnly");
 
         group.MapPost("/", async (
             [FromBody] GerarCobrancaRequest request,

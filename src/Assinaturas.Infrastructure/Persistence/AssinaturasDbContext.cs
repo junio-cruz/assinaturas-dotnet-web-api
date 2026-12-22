@@ -13,6 +13,7 @@ public sealed class AssinaturasDbContext(DbContextOptions<AssinaturasDbContext> 
     public DbSet<PagamentoEvento> PagamentoEventos => Set<PagamentoEvento>();
     public DbSet<DesafioLogin> DesafiosLogin => Set<DesafioLogin>();
     public DbSet<SessaoAuth> SessoesAuth => Set<SessaoAuth>();
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

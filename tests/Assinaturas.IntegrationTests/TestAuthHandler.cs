@@ -23,7 +23,9 @@ public sealed class TestAuthHandler(
         var identity = new ClaimsIdentity(
         [
             new Claim(ClaimTypes.Name, "teste@exemplo.com"),
-            new Claim("sid", Guid.NewGuid().ToString())
+            new Claim("sid", Guid.NewGuid().ToString()),
+            new Claim("role", "Admin"),
+            new Claim("customerId", Guid.NewGuid().ToString())
         ], SchemeName);
 
         var principal = new ClaimsPrincipal(identity);

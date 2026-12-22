@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IPagamentoEventoRepository, EfPagamentoEventoRepository>();
         services.AddScoped<IDesafioLoginRepository, EfDesafioLoginRepository>();
         services.AddScoped<ISessaoAuthRepository, EfSessaoAuthRepository>();
+        services.AddScoped<IUsuarioRepository, EfUsuarioRepository>();
 
         services.AddSingleton<ISessaoTokenService, JwtSessionTokenService>();
 

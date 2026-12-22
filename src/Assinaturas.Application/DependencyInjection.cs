@@ -11,6 +11,10 @@ using Assinaturas.Application.UseCases.ObterAssinatura;
 using Assinaturas.Application.UseCases.Logout;
 using Assinaturas.Application.UseCases.ProcessarEventoPagamento;
 using Assinaturas.Application.UseCases.ReceberWebhookPagamento;
+using Assinaturas.Application.UseCases.ObterAssinatura;
+using Assinaturas.Application.UseCases.ObterAssinaturaDoCliente;
+using Assinaturas.Application.UseCases.PagarCobranca;
+using Assinaturas.Application.UseCases.RegistrarUsuario;
 using Assinaturas.Application.UseCases.RequestLoginCode;
 using Assinaturas.Application.UseCases.VerifyLoginCode;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +40,9 @@ public static class DependencyInjection
         services.AddScoped<RequestLoginCodeUseCase>();
         services.AddScoped<VerifyLoginCodeUseCase>();
         services.AddScoped<LogoutUseCase>();
+        services.AddScoped<RegistrarUsuarioUseCase>();
+        services.AddScoped<ObterAssinaturaDoClienteUseCase>();
+        services.AddScoped<PagarCobrancaUseCase>();
 
         return services;
     }

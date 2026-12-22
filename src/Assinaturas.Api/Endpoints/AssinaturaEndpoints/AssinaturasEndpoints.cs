@@ -14,7 +14,7 @@ public static class AssinaturasEndpoints
     {
         var group = app.MapGroup("/assinaturas")
             .WithTags("Assinaturas")
-            .RequireAuthorization();
+            .RequireAuthorization("AdminOnly");
 
         group.MapPost("/", async (
             [FromBody] CriarAssinaturaRequest request,

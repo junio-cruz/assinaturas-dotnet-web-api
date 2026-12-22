@@ -6,4 +6,7 @@ public interface IOutboxStore
         string tipoEvento,
         string conteudoJson,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Persiste alterações pendentes sem enfileirar evento (use cases sem outbox).</summary>
+    Task SalvarAlteracoesAsync(CancellationToken cancellationToken = default);
 }
