@@ -162,3 +162,58 @@ Leitura: os filtros seletivos usam `SEARCH` via índice (não full scan); o `TEM
 | `POST /webhooks/pagamentos` | `idempotencyKey` → unique em `pagamento_eventos` | `200 { status: "duplicado" }` |
 | Consumer RabbitMQ | `StatusProcessamento == Processado` → skip; transições de `Cobranca` idempotentes | Sem efeito colateral |
 | Corrida simultânea | índice unique no banco | `IdempotencyConflictException` → 409 |
+
+## 7. Portal do cliente — RBAC, ownership e endpoints `/me/*`
+
+### Modelo de identidade
+
+- **`usuarios`**: `Id`, `Email` (unique), `Nome`, `Role` (`Admin=1`, `Customer=2`), `ClienteId?`, `DataCadastroUtc`. Customers são vinculados a um `Cliente`; Admins não têm `ClienteId`.
+- **Seed**: `ApplyMigrationsAsync` garante um Admin inicial (`Auth:AdminEmail`, default `admin@local.dev`).
+- **JWT** (`JwtSessionTokenService`): claims `sub` (= `usuario.Id`), `email`, `sid` (sessão revogável), `jti`, `role` (`Admin`/`Customer`) e `customerId` (só Customer). `MapInboundClaims=false` preserva os nomes literais. Sessões antigas sem `role` perdem acesso a rotas protegidas por policy (re-login necessário).
+
+### Policies
+
+| Policy | Claim exigido | Aplicada em |
+|--------|---------------|-------------|
+| `AdminOnly` | `role=Admin` | `/clientes`, `/planos`, `/assinaturas`, `/cobrancas` |
+| `CustomerOnly` | `role=Customer` | todo o grupo `/me` |
+| (autenticado) | Bearer válido + sessão ativa | `/auth/logout` |
+| público | — | `/auth/request-code`, `/auth/verify-code`, `/auth/register`, `/webhooks` |
+
+### Contrato — `POST /auth/register`
+
+Cria conta de cliente (`role=Customer`). Se o e-mail já existir como `Cliente`, reutiliza o registro.
+
+Request:
+```json
+{ "nome": "Maria Silva", "email": "maria@exemplo.com" }
+```
+
+Responses:
+- `201` → `{ usuarioId, clienteId, email, role: "Customer", status: "conta_criada" }`
+- `400` → e-mail/nome inválido · `409/500` → e-mail já cadastrado (`InvalidOperationException`)
+
+Após registrar, o cliente faz login pelo fluxo passwordless (`request-code` → `verify-code`), que devolve `role` e `clienteId` no body.
+
+### Endpoints `/me/*` — ownership pelo token
+
+**Regra de ouro:** o `customerId` vem SEMPRE do claim `customerId` do JWT (`ClienteIdDoToken`), nunca de URL/body. Cobrança de outro cliente responde `404` genérico (não vaza existência — anti-IDOR/BOLA).
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| `GET` | `/me/assinatura` | Assinatura atual (ativa mais recente; senão a mais recente). `200` detalhe completo ou `404` se nunca assinou. |
+| `POST` | `/me/assinatura` | Body `{ "planoId": "<uuid>" }` + header `Idempotency-Key`. Cria assinatura do cliente do token **e a primeira cobrança** (vencimento = início + 1 mês) na mesma transação. `201` → `{ assinaturaId, ..., primeiraCobrancaId }`. |
+| `POST` | `/me/assinatura/cancel` | `?motivo=` opcional. Cancela a assinatura ativa do cliente; idempotente via `CancelarAssinaturaUseCase` (emite `subscription.canceled` → e-mail no worker). `204` ou `404` se não há ativa. |
+| `GET` | `/me/planos?limit=&cursor=` | Somente planos `ativo=true` (catálogo do cliente). |
+| `GET` | `/me/cobrancas?limit=&cursor=&status=` | Cobranças paginadas por cursor **apenas das assinaturas do cliente** (filtro `clienteId` → join em `assinaturas`). |
+| `POST` | `/me/cobrancas/{id}/pagar` | Simula pagamento da fatura: só `Pendente`; idempotente se já `Paga`; marca paga + emite `payment.succeeded` (recibo por e-mail) na mesma transação. `404` se a cobrança não pertence ao cliente. |
+
+### Eventos novos do portal
+
+- `subscription.created` agora inclui `cobrancaId` e `proximaCobrancaUtc` = vencimento real da 1ª cobrança.
+- `payment.failed` — emitido quando webhook `Recusado` é processado (handler `PaymentFailedHandler` no worker, routing key adicionada).
+- `payment.refunded` — também emitido pelo caminho de webhook `Estornado` (além do endpoint admin `/cobrancas/{id}/estornar`).
+
+### Correção incluída
+
+`EfCobrancaRepository.AdicionarAsync` e os `AtualizarAsync` de cobrança/evento passaram a deferir `SaveChanges`; use cases sem outbox (`GerarCobranca`) persistem via `IOutboxStore.SalvarAlteracoesAsync`. Isso corrigiu perda silenciosa de atualizações em webhooks `Recusado`/`Estornado`.
